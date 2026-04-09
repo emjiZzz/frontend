@@ -1,99 +1,164 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
+import { LogOut, Settings, User as UserIcon } from 'lucide-react';
+
 import { LoginView } from './views/LoginView';
 import { LoadingScreen } from './components/LoadingScreen';
-import MentorMode from './views/MentorMode';
-import AssistantMode from './views/AssistantMode';
-import { AdminMode } from './views/AdminMode';
+import MentorMode from './views/mentor/MentorMode';
+import AssistantMode from './views/assistant/AssistantMode';
+import { AdminMode } from './views/admin/AdminMode';
 import { useAuth } from './hooks/useAuth';
-import { AppMode } from './types';
 import ErrorBoundary from './components/ErrorBoundary';
+import { BroadcastBanner } from './components/BroadcastBanner';
+import { NotificationSystem } from './components/NotificationSystem';
+import WindowControls from './components/WindowControls';
+import ThemeToggle from './components/ThemeToggle';
 
 import './styles/App.css';
 
 function App() {
-  const { user, isAuthenticated, isLoading, logout } = useAuth();
-  const [mode, setMode] = useState<AppMode>('mentor');
+  const { user, isAuthenticated, isInitialLoading, logout } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
 
-  // Automatically set mode based on user role
+  // Theme Management
+  const [theme, setTheme] = useState(localStorage.getItem('theme') || 'dark');
+
   useEffect(() => {
-    if (user && user.role) {
-      const role = user.role.toLowerCase().trim();
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('theme', theme);
+  }, [theme]);
 
+  const toggleTheme = () => {
+    setTheme(prev => prev === 'dark' ? 'light' : 'dark');
+  };
+
+  // Redirect based on user role if on root path
+  useEffect(() => {
+    if (isAuthenticated && user && location.pathname === '/') {
+      const role = user.role.toLowerCase().trim();
       if (role === 'admin') {
-        setMode('admin');
+        navigate('/admin');
       } else if (role === 'employee') {
-        setMode('assistant');
+        navigate('/assistant');
       } else {
-        setMode('mentor');
+        navigate('/mentor');
       }
     }
-  }, [user]);
+  }, [isAuthenticated, user, location.pathname, navigate]);
 
-  // Show loading state while checking authentication
-  if (isLoading) {
-    return <LoadingScreen />;
-  }
+  // Centralized Window Size Management
+  const prevAuthRef = useRef<boolean | null>(null);
 
-  // Show login if not authenticated
-  if (!isAuthenticated) {
-    return <LoginView />;
-  }
+  useEffect(() => {
+    if (!isInitialLoading) {
+      if (!isAuthenticated) {
+        // App is definitely in logged-out state -> Switch to compact login size
+        if (window.electronAPI) {
+          window.electronAPI.setWindowSize(440, 550, false);
+        }
+      } else if (prevAuthRef.current === false) {
+        // ONLY expand if we are transitioning from NOT authenticated to authenticated (fresh login)
+        // If we were already authenticated (prevAuthRef.current was true or null), we DO NOT resize on reload.
+        if (window.electronAPI) {
+          window.electronAPI.setWindowSize(1280, 720, true);
+        }
+      }
+      // Update ref for next state change
+      prevAuthRef.current = isAuthenticated;
+    }
+  }, [isAuthenticated, isInitialLoading]);
 
   return (
-    <div className="app-container">
-      {/* Header with User Info and Logout */}
-      <div className="app-header">
-        <div className="app-title">
-          KMTI Training Hub
-        </div>
-        <div className="user-info">
-          <div className="user-meta">
-            <span className="user-name">{user?.full_name}</span>
-            <span className="user-role">
-              {user?.role}
-            </span>
+    <div className="app-container frameless">
+      {/* Background Aurora Elements */}
+      <div className="aurora-bg">
+        <div className="aurora-blob aurora-1"></div>
+        <div className="aurora-blob aurora-2"></div>
+      </div>
+
+      {isInitialLoading ? (
+        <LoadingScreen />
+      ) : !isAuthenticated ? (
+        <main className="app-content app-content-login">
+          <div className="login-theme-wrapper">
+            <ThemeToggle theme={theme} onToggle={toggleTheme} />
           </div>
-          <button
-            onClick={logout}
-            className="logout-btn"
-          >
-            Logout
-          </button>
-        </div>
-      </div>
+          <Routes>
+            <Route path="/login" element={<LoginView />} />
+            <Route path="*" element={<Navigate to="/login" replace />} />
+          </Routes>
+        </main>
+      ) : (
+        <>
+          <BroadcastBanner />
+          <NotificationSystem />
 
-      {/* Mode Switcher - Only show for Admin or if we want to allow switching */}
-      {user?.role === 'admin' && (
-        <div className="mode-switcher">
-          <button
-            className={`mode-btn ${mode === 'mentor' ? 'active' : ''}`}
-            onClick={() => setMode('mentor')}
-          >
-            <span>Mentor</span>
-          </button>
-          <button
-            className={`mode-btn ${mode === 'assistant' ? 'active' : ''}`}
-            onClick={() => setMode('assistant')}
-          >
-            <span>Assistant</span>
-          </button>
-          <button
-            className={`mode-btn ${mode === 'admin' ? 'active' : ''}`}
-            onClick={() => setMode('admin')}
-          >
-            <span>Admin</span>
-          </button>
-        </div>
+          {/* Header with Categorized Zones */}
+          <header className="app-header animate-fade-in">
+            {/* 1. BRANDING (Left) */}
+            <div className="header-left">
+              <div className="app-title">KMTI iCAD Hub</div>
+            </div>
+
+            {/* 2. NAVIGATION (Center) */}
+            <div className="header-center">
+              {user?.role === 'admin' && (
+                <nav className="mode-switcher">
+                  <button className={`mode-btn ${location.pathname.startsWith('/mentor') ? 'active' : ''}`} onClick={() => navigate('/mentor')}>
+                    Mentor
+                  </button>
+                  <button className={`mode-btn ${location.pathname.startsWith('/assistant') ? 'active' : ''}`} onClick={() => navigate('/assistant')}>
+                    Assistant
+                  </button>
+                  <button className={`mode-btn ${location.pathname.startsWith('/admin') ? 'active' : ''}`} onClick={() => navigate('/admin')}>
+                    Admin
+                  </button>
+                </nav>
+              )}
+            </div>
+
+            {/* 3. USER & ACTIONS (Right) */}
+            <div className="header-right">
+              <div className="user-status-minimal">
+                <span className="user-role-minimal">{user?.role}</span>
+              </div>
+
+              <div className="header-actions">
+                <ThemeToggle theme={theme} onToggle={toggleTheme} />
+                
+                <button
+                  onClick={() => {
+                    if (window.electronAPI) window.electronAPI.setWindowSize(440, 550, false);
+                    logout();
+                  }}
+                  className="theme-toggle-btn logout-btn-icon"
+                  title="Logout"
+                >
+                  <LogOut size={20} className="theme-toggle-icon" />
+                </button>
+
+                <div className="header-divider" />
+                
+                <WindowControls buttonsOnly={true} />
+              </div>
+            </div>
+          </header>
+
+          {/* Render Selected Mode via Routes */}
+          <main className="app-content">
+            <ErrorBoundary>
+              <Routes>
+                <Route path="/mentor" element={<MentorMode />} />
+                <Route path="/assistant" element={<AssistantMode />} />
+                <Route path="/admin/*" element={<AdminMode />} />
+                <Route path="/" element={<Navigate to={user?.role === 'admin' ? "/admin" : (user?.role === 'employee' ? "/assistant" : "/mentor")} replace />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </ErrorBoundary>
+          </main>
+        </>
       )}
-
-      {/* Render Selected Mode */}
-      <div className="app-content">
-        <ErrorBoundary>
-          {mode === 'mentor' && <MentorMode />}
-          {mode === 'assistant' && <AssistantMode />}
-          {mode === 'admin' && <AdminMode />}
-        </ErrorBoundary>
-      </div>
     </div>
   );
 }

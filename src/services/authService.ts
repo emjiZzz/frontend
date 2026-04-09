@@ -8,6 +8,8 @@ const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 export interface LoginCredentials {
     username: string;
     password: string;
+    remember_me?: boolean;
+    required_role?: "trainee" | "employee" | "admin" | "user";
 }
 
 export interface RegisterData {
@@ -25,11 +27,14 @@ export interface User {
     full_name: string;
     role: string;
     is_active: boolean;
+    created_at?: string;
+    last_login?: string;
 }
 
 export interface TokenResponse {
     access_token: string;
     token_type: string;
+    user: User;
 }
 
 // Shared Axios instance — reuses the same interceptors as api.ts so that
@@ -54,10 +59,19 @@ authApi.interceptors.request.use((config) => {
 authApi.interceptors.response.use(
     (response) => response,
     (error) => {
-        if (error.response?.status === 401) {
+        // Only redirect if NOT a login attempt AND not already on the login page.
+        // This prevents failed logins from refreshing the page and clearing error messages.
+        const isLoginRequest = error.config.url?.includes('login');
+        const isAtLoginRoot = window.location.pathname === '/' || window.location.pathname === '/login';
+
+        if (error.response?.status === 401 && !isLoginRequest && !isAtLoginRoot) {
+            console.warn('Authentication failure - clearing session and redirecting');
             localStorage.removeItem('access_token');
             localStorage.removeItem('user');
-            window.location.href = '/';
+            
+            if (window.location.pathname !== '/' && window.location.pathname !== '/login') {
+                window.location.href = '/';
+            }
         }
         return Promise.reject(error);
     }
@@ -70,6 +84,7 @@ export const authService = {
     async login(credentials: LoginCredentials): Promise<TokenResponse> {
         const response = await authApi.post<TokenResponse>('/auth/login', credentials);
         localStorage.setItem('access_token', response.data.access_token);
+        localStorage.setItem('user', JSON.stringify(response.data.user));
         return response.data;
     },
 
@@ -91,6 +106,16 @@ export const authService = {
     },
 
     /**
+     * Request a password reset
+     */
+    async forgotPassword(usernameOrEmail: string): Promise<{ message: string }> {
+        const response = await authApi.post('/auth/forgot-password', {
+            username_or_email: usernameOrEmail
+        });
+        return response.data;
+    },
+
+    /**
      * Fetch all users (admin only)
      */
     async getUsers(): Promise<User[]> {
@@ -107,11 +132,28 @@ export const authService = {
     },
 
     /**
-     * Logout - clear stored credentials
+     * Get lesson progress for a specific course
      */
-    logout(): void {
+    async getLessonProgress(course_id: string): Promise<any[]> {
+        const response = await authApi.get<any[]>(`/auth/progress/${course_id}`);
+        return response.data;
+    },
+
+    /**
+     * Submit a quiz score for a specific lesson
+     */
+    async submitQuiz(data: { course_id: string, lesson_id: string, score: number }): Promise<any> {
+        const response = await authApi.post<any>('/auth/submit-quiz', data);
+        return response.data;
+    },
+
+    /**
+     * Logout and clear local storage
+     */
+    logout() {
         localStorage.removeItem('access_token');
         localStorage.removeItem('user');
+        window.location.href = '/login';
     },
 
     /**
@@ -122,17 +164,10 @@ export const authService = {
     },
 
     /**
-     * Get stored user from localStorage
+     * Get stored user information
      */
     getStoredUser(): User | null {
-        const userStr = localStorage.getItem('user');
-        if (userStr) {
-            try {
-                return JSON.parse(userStr);
-            } catch {
-                return null;
-            }
-        }
-        return null;
-    },
+        const user = localStorage.getItem('user');
+        return user ? JSON.parse(user) : null;
+    }
 };

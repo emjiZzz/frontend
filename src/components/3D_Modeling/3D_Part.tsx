@@ -1,75 +1,114 @@
-/**
- * 3D_Part.tsx — 3D Part management lessons
- */
 import React from 'react';
-import { ChevronLeft, ChevronRight, Box as BoxIcon, Info } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Info } from 'lucide-react';
+import { ReadAloudButton } from "../ReadAloudButton";
+import { useLessonCore } from "../../hooks/useLessonCore";
 import '../../styles/3D_Modeling/CourseLesson.css';
-import '../../styles/3D_Modeling/3D_Part.css';
 
-// 3D Part (1) Assets
-import partMenu1 from '../../assets/3D_Image_File/3d_part(1)_3d_part.jpg';
-import createPartIcon from '../../assets/3D_Image_File/3d_part(1)_create_3d_part.jpg';
-import modalInfo1 from '../../assets/3D_Image_File/3d_part(1)_creating_3d_part_3.jpg';
-import treeViewInfo1 from '../../assets/3D_Image_File/3d_part(1)_creating_3d_part_4.jpg';
-import materialDescriptionImg from '../../assets/3D_Image_File/3d_part(1)_material_description.jpg';
-
-// 3D Part (2) Assets
-import partMenu2 from '../../assets/3D_Image_File/3d_part(2)_change_3d_part_name.jpg';
-import changePartIcon from '../../assets/3D_Image_File/3d_part(2)_change_3d_part_name_1.jpg';
-import modalInfo2 from '../../assets/3D_Image_File/3d_part(2)_change_3d_part_name_3.jpg';
-import treeViewInfo2 from '../../assets/3D_Image_File/3d_part(2)_change_3d_part_name_4.jpg';
-
-import leftClick from '../../assets/3D_Image_File/left_click.jpg';
+// --- Assets ---
+import partMenu1 from "../../assets/3D_Image_File/3d_part(1)_create_3d_part.png";
+import createPartIcon from '../../assets/3D_Image_File/3d_part(1)_create_3d_part.png';
+import modalInfo1 from '../../assets/3D_Image_File/3d_part(1)_creating_3d_part_3.png';
+import treeViewInfo1 from '../../assets/3D_Image_File/3d_part(1)_creating_3d_part_4.png';
+import materialDescriptionImg from '../../assets/3D_Image_File/3d_part(1)_material_description.png';
+import partMenu2 from '../../assets/3D_Image_File/3d_part(2)_change_3d_part_name.png';
+import changePartIcon from '../../assets/3D_Image_File/3d_part(2)_change_3d_part_name_1.png';
+import modalInfo2 from '../../assets/3D_Image_File/3d_part(2)_change_3d_part_name_3.png';
+import treeViewInfo2 from '../../assets/3D_Image_File/3d_part(2)_change_3d_part_name_4.png';
+import leftClick from '../../assets/3D_Image_File/left_click.png';
 
 interface PartLessonProps {
-  subLessonId?: string;
-  onNextLesson?: () => void;
-}
+  nextLabel?: string; subLessonId?: string; onNextLesson?: () => void; onPrevLesson?: () => void; }
 
-const PartLesson: React.FC<PartLessonProps> = ({ subLessonId = '3d-part-1', onNextLesson }) => {
-  const isPart1 = subLessonId === '3d-part-1';
+/**
+ * PartLesson component for 3D Part management.
+ * Refactored to use useLessonCore hook and data-driven mapping.
+ */
+const PartLesson: React.FC<PartLessonProps> = ({ 
+  subLessonId = '3d-part-1', 
+  onNextLesson, 
+  onPrevLesson 
+, nextLabel }) => {
+  const { 
+    scrollProgress, 
+    containerRef, 
+    speak, 
+    stop, 
+    isSpeaking, 
+    currentIndex 
+  } = useLessonCore(subLessonId);
+
+  // --- Content Mapping ---
+  const LESSON_DATA: Record<string, { title: string; steps: string[]; description: string }> = {
+    '3d-part-1': {
+      title: 'CREATING 3D PART',
+      description: 'Used to name 3D parts and provide vital metadata for 2D detailing.',
+      steps: [
+        "Step 1: Select Create 3D Part from the icon menu.",
+        "Step 2: Select a single entity and click GO.",
+        "Step 3: A window will appear. Fill up the required part information.",
+        "Step 4: Once created, the 3D Part will appear in the tree view.",
+        "Step 5: Refer to the material description for notation and plate thickness standards."
+      ]
+    },
+    '3d-part-2': {
+      title: 'CHANGE 3D PART NAME',
+      description: 'Allows editing 3D names, drawing names (for external parts), and comments.',
+      steps: [
+        "Step 1: Select Change 3D Part Name from the icon menu.",
+        "Step 2: Select an entity or right-click on the 3D space.",
+        "Step 3: Edit the information in the window that appears.",
+        "Step 4: When asked to change the 2D Part Name together with the 3D name, select Yes."
+      ]
+    }
+  };
+
+  const currentLesson = LESSON_DATA[subLessonId] || { title: '3D PART', steps: [], description: '' };
 
   return (
-    <div className="course-lesson-container">
+    <div className="course-lesson-container" ref={containerRef}>
+      <div className="lesson-progress-container">
+        <div className="lesson-progress-bar" style={{ width: `${scrollProgress}%` }} />
+      </div>
+
       <section className="lesson-intro">
-        <h3><BoxIcon size={28} className="lesson-intro-icon" /> {isPart1 ? 'CREATING 3D PART' : 'CHANGE 3D PART NAME'}</h3>
-        <p>
-          {isPart1
-            ? 'Tool use to name 3D parts and provide information. 3D part name must always be set since it is a vital part for the 2D Design.'
-            : 'Tool use to Changes 3D part names, drawing names (of external 3D parts), and comments.'}
-        </p>
+        <h3 className="section-title">
+          {currentLesson.title}
+          <ReadAloudButton 
+            isSpeaking={isSpeaking} 
+            onStart={() => speak(currentLesson.steps)}
+            onStop={stop}
+          />
+        </h3>
+        <p className="p-flush">{currentLesson.description}</p>
         <div className="instruction-box">
-          <div className="image-wrapper">
-            <img src={isPart1 ? partMenu1 : partMenu2} alt="3D Part Menu" className="software-screenshot screenshot-small" />
+          <div className="image-wrapper-flush">
+            <img src={subLessonId === '3d-part-1' ? partMenu1 : partMenu2} alt="3D Part Menu" className="software-screenshot screenshot-small" />
           </div>
         </div>
       </section>
 
       <div className="lesson-grid single-card">
         <div className="lesson-card">
-          {isPart1 ? (
-            <div className="lesson-content fade-in">
-              <h3 className="section-title">CREATE 3D PART</h3>
-
-              <div className="instruction-step">
+          {subLessonId === '3d-part-1' && (
+            <div className="tab-pane fade-in">
+              <div className={`instruction-step ${currentIndex === 0 ? 'reading-active' : ''}`}>
                 <div className="step-header">
-                  <span className="step-label">1</span>
-                  <span className="step-label">Select <strong className="text-highlight">Create 3D Part</strong> from the icon menu.</span>
+                  <span className="step-number">1</span>
+                  <span className="step-label">Select <strong>Create 3D Part</strong> from the icon menu.</span>
                 </div>
                 <div className="image-wrapper-flush">
                   <img src={createPartIcon} alt="Create 3D Part Icon" className="software-screenshot screenshot-small" />
                 </div>
               </div>
 
-              <div className="instruction-step">
+              <div className={`instruction-step ${currentIndex === 1 ? 'reading-active' : ''}`}>
                 <div className="step-header">
                   <span className="step-number">2</span>
-                  <span className="step-label">Select a single entity &gt; GO</span>
-                  <img src={leftClick} alt="Left click" className="software-screenshot screenshot-click" />
+                  <span className="step-label">Select a single entity &gt; <strong>GO</strong> <img src={leftClick} alt="Left click" className="screenshot-click--inline" /></span>
                 </div>
               </div>
 
-              <div className="instruction-step">
+              <div className={`instruction-step ${currentIndex === 2 ? 'reading-active' : ''}`}>
                 <div className="step-header">
                   <span className="step-number">3</span>
                   <span className="step-label">A window will appear showing the informations to fill-up.</span>
@@ -79,44 +118,50 @@ const PartLesson: React.FC<PartLessonProps> = ({ subLessonId = '3d-part-1', onNe
                 </div>
               </div>
 
-              <div className="instruction-step">
-                <div className="step-header" style={{ marginTop: '1rem' }}>
+              <div className={`instruction-step ${currentIndex === 3 ? 'reading-active' : ''}`}>
+                <div className="step-header">
                   <span className="step-number">4</span>
-                  <span className="step-label">All created 3D Part will appear on the tree view.</span>
+                  <span className="step-label">The created 3D Part will appear in the tree view.</span>
                 </div>
                 <div className="image-wrapper-flush">
                   <img src={treeViewInfo1} alt="Tree View Status" className="software-screenshot screenshot-large" />
                 </div>
               </div>
 
-              <div className="material-details-section" style={{ marginTop: '3rem' }}>
-                <div className="material-grid" style={{ marginTop: '1.5rem' }}>
-                  <img src={materialDescriptionImg} alt="Material Description and Plate Thickness" className="full-width-image" style={{ maxWidth: '100%', height: 'auto', border: '1px solid #eee', borderRadius: '4px', display: 'block' }} />
+              <div className="section-divider" />
+
+              <div className={`instruction-step ${currentIndex === 4 ? 'reading-active' : ''}`}>
+                <div className="step-header">
+                  <span className="step-number"><Info size={16} /></span>
+                  <span className="step-label">Material Description</span>
+                </div>
+                <div className="image-wrapper-flush">
+                  <img src={materialDescriptionImg} alt="Material Description" className="software-screenshot screenshot-wide" />
                 </div>
               </div>
             </div>
-          ) : (
-            <div className="lesson-content fade-in">
-              <h3 className="section-title">CHANGE 3D PART NAME</h3>
+          )}
 
-              <div className="instruction-step">
+          {subLessonId === '3d-part-2' && (
+            <div className="tab-pane fade-in">
+              <div className={`instruction-step ${currentIndex === 0 ? 'reading-active' : ''}`}>
                 <div className="step-header">
                   <span className="step-number">1</span>
-                  <span className="step-label">Select <strong className="text-highlight">Change 3D Part Name</strong> from the icon menu.</span>
+                  <span className="step-label">Select <strong>Change 3D Part Name</strong> from the icon menu.</span>
                 </div>
                 <div className="image-wrapper-flush">
                   <img src={changePartIcon} alt="Change 3D Part Name Icon" className="software-screenshot screenshot-small" />
                 </div>
               </div>
 
-              <div className="instruction-step" style={{ marginTop: '1rem' }}>
+              <div className={`instruction-step ${currentIndex === 1 ? 'reading-active' : ''}`}>
                 <div className="step-header">
                   <span className="step-number">2</span>
                   <span className="step-label">Select an entity or Right-click on the 3D Space.</span>
                 </div>
               </div>
 
-              <div className="instruction-step">
+              <div className={`instruction-step ${currentIndex === 2 ? 'reading-active' : ''}`}>
                 <div className="step-header">
                   <span className="step-number">3</span>
                   <span className="step-label">A window will appear showing the informations to fill-up.</span>
@@ -126,10 +171,10 @@ const PartLesson: React.FC<PartLessonProps> = ({ subLessonId = '3d-part-1', onNe
                 </div>
               </div>
 
-              <div className="instruction-step" style={{ marginTop: '1rem' }}>
+              <div className={`instruction-step ${currentIndex === 3 ? 'reading-active' : ''}`}>
                 <div className="step-header">
                   <span className="step-number">4</span>
-                  <span className="step-label">A dialog box will appear asking whether to change the 2D Part Name together with the 3D Part Name &gt; Select <strong className="text-highlight">Yes</strong>.</span>
+                  <span className="step-label">Update both 3D and 2D names automatically by selecting <strong>Yes</strong>.</span>
                 </div>
                 <div className="image-wrapper-flush">
                   <img src={treeViewInfo2} alt="Dialog and Tree View Update" className="software-screenshot screenshot-wide" />
@@ -139,9 +184,11 @@ const PartLesson: React.FC<PartLessonProps> = ({ subLessonId = '3d-part-1', onNe
           )}
 
           <div className="lesson-navigation">
-            <button className="nav-button" disabled><ChevronLeft size={18} /> Previous</button>
+            <button className="nav-button" onClick={onPrevLesson}>
+              <ChevronLeft size={18} /> Previous
+            </button>
             <button className="nav-button next" onClick={onNextLesson}>
-              {isPart1 ? 'Next Lesson' : 'Finish'} <ChevronRight size={18} />
+              {nextLabel || 'Next Lesson'} <ChevronRight size={18} />
             </button>
           </div>
         </div>
